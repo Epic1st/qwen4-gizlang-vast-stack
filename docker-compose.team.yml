@@ -1,0 +1,80 @@
+# =============================================================================
+# 10-Employee Team Stack: LiteLLM Scaling Router + Optional Open WebUI Chat UI
+# =============================================================================
+# Setup:
+#   1. cp .env.example .env   (and fill in PACKET_GPU1_URL, PACKET_GPU1_API_KEY, LITELLM_MASTER_KEY)
+#   2. Start full team stack (API router on :4000 + Team Chat UI on :3000):
+#        docker compose -f docker-compose.team.yml up -d
+#   3. Or start ONLY the OpenAI-compatible API router (skip Open WebUI):
+#        docker compose -f docker-compose.team.yml up -d litellm
+#
+# Endpoints for Employees:
+#   - IDE / Subagent API (Cursor, VS Code, Antigravity): http://<host>:4000/v1  (model: qwen4-35b)
+#   - Team Browser Chat UI (Open WebUI)                : http://<host>:3000
+#
+# Note on Workers:
+#   LiteLLM runs as a single async worker by default so in-memory `least-busy`
+#   routing and `cooldown_time` circuit-breaker counters stay consistent across
+#   all concurrent subagent streams without requiring Redis.
+# =============================================================================
+
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: packet-qwen4-litellm
+    restart: unless-stopped
+    ports:
+      - "${LITELLM_PORT:-4000}:4000"
+    env_file:
+      - .env
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml:ro
+    command:
+      - "--config"
+      - "/app/config.yaml"
+      - "--port"
+      - "4000"
+      - "--host"
+      - "0.0.0.0"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=3)\"",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - qwen4-team-net
+
+  # Optional Team Chat UI (omit by running: docker compose -f docker-compose.team.yml up -d litellm)
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: packet-qwen4-open-webui
+    restart: unless-stopped
+    depends_on:
+      litellm:
+        condition: service_healthy
+    ports:
+      - "${OPEN_WEBUI_PORT:-3000}:8080"
+    environment:
+      OPENAI_API_BASE_URL: "http://litellm:4000/v1"
+      OPENAI_API_KEY: "${LITELLM_MASTER_KEY}"
+      ENABLE_OLLAMA_API: "false"
+      DEFAULT_MODELS: "qwen4-35b"
+      WEBUI_NAME: "${WEBUI_NAME:-Team Qwen4-35B}"
+      WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY:-replace-with-random-secret-in-env}"
+      ENABLE_SIGNUP: "${OPEN_WEBUI_ENABLE_SIGNUP:-true}"
+    volumes:
+      - open-webui-data:/app/backend/data
+    networks:
+      - qwen4-team-net
+
+volumes:
+  open-webui-data:
+
+networks:
+  qwen4-team-net:
+    driver: bridge

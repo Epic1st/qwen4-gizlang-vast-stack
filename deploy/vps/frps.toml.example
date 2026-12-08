@@ -1,0 +1,8 @@
+bindAddr = "0.0.0.0"
+bindPort = 7000
+auth.method = "token"
+auth.token = "replace-with-random-64-hex-token"
+transport.tcpMux = false
+transport.maxPoolCount = 512
+transport.tls.force = true
+proxyBindAddr = "127.0.0.1"

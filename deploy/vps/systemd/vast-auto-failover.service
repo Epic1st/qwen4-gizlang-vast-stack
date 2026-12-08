@@ -1,0 +1,18 @@
+[Unit]
+Description=Vast.ai 24/7 Automated GPU Failover Daemon (Tier 1 Warm Backup + Tier 2 Auto-Rent)
+After=network-online.target sglang-sticky-proxy.service frps.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/vast-failover
+EnvironmentFile=/opt/vast-bidder/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/vast-failover/vast_auto_failover.py --config /opt/vast-failover/config.json --state /opt/vast-failover/state.json
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

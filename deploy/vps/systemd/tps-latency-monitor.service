@@ -1,0 +1,16 @@
+[Unit]
+Description=24/7 Continuous TPS, Latency & Auto-Optimization Monitor (:30090)
+After=network-online.target frps.service sglang-sticky-proxy.service new-api.service
+Wants=network-online.target frps.service sglang-sticky-proxy.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/tps-monitor
+ExecStart=/usr/bin/python3 /opt/tps-monitor/tps_latency_monitor.py --interval 30 --newapi-db /opt/new-api/data/one-api.db --proxy-url http://127.0.0.1:30000 --sglang-urls http://127.0.0.1:30011,http://127.0.0.1:30012,http://127.0.0.1:30013,http://127.0.0.1:30014,http://127.0.0.1:30015,http://127.0.0.1:30016,http://127.0.0.1:30017,http://127.0.0.1:30018 --sglang-api-key-file /opt/sglang/api_key.txt --probe-timeout 8.0 --rtt-warn-ms 2000 --state-file /opt/tps-monitor/metrics_latest.json --history-file /opt/tps-monitor/history.jsonl --max-history-lines 5000 --status-host 127.0.0.1 --status-port 30090 --probe-path /metrics
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

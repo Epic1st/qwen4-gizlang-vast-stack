@@ -1,0 +1,17 @@
+[Unit]
+Description=Cloudflare Tunnel for llm.example.com (new-api gateway)
+After=network-online.target new-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/new-api
+ExecStart=/opt/new-api/run_cloudflared.sh
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

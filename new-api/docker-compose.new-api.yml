@@ -1,0 +1,197 @@
+# Production multi-GPU migration stack for QuantumNous/new-api
+# Use this stack when moving new-api off an ephemeral GPU pod onto a permanent VPS/host
+# to serve 300-400+ concurrent SSE connections across multiple vLLM GPU backends.
+#
+# Quick start:
+#   cp .env.example .env
+#   # Edit .env and generate all secrets via `openssl rand -hex 32`
+#   docker compose -f docker-compose.new-api.yml up -d
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: new-api-postgres
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=1GB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-newapi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-newapi}
+      TZ: Asia/Kolkata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-newapi} -d $${POSTGRES_DB:-newapi}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - new-api-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  redis:
+    image: redis:7-alpine
+    container_name: new-api-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - volatile-lru
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      TZ: Asia/Kolkata
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - new-api-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  new-api:
+    image: calciumion/new-api:latest
+    container_name: new-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      # Localhost-only binding for direct diagnostics or optional Cloudflare Tunnel;
+      # public HTTPS traffic is terminated by Caddy on 80/443.
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Database & connection pooling (PostgreSQL max_connections=200)
+      - SQL_DSN=postgres://${POSTGRES_USER:-newapi}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-newapi}?sslmode=disable
+      - SQL_MAX_OPEN_CONNS=80
+      - SQL_MAX_IDLE_CONNS=40
+
+      # Redis cache & high-concurrency pool (300-400 concurrent streams)
+      - REDIS_CONN_STRING=redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0
+      - REDIS_POOL_SIZE=150
+      - MEMORY_CACHE_ENABLED=true
+      - BATCH_UPDATE_ENABLED=true
+      - BATCH_UPDATE_INTERVAL=5
+
+      # Long-context LLM & SSE streaming relay tuning
+      - STREAMING_TIMEOUT=600
+      - RELAY_TIMEOUT=0
+      - RELAY_RESPONSE_HEADER_TIMEOUT=1800
+      - RELAY_MAX_IDLE_CONNS=1000
+      - RELAY_MAX_IDLE_CONNS_PER_HOST=500
+      - FORCE_STREAM_OPTION=true
+      - ERROR_LOG_ENABLED=true
+
+      # Security, session signing, and reverse-proxy trust
+      - SESSION_SECRET=${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      - CRYPTO_SECRET=${CRYPTO_SECRET:?Set CRYPTO_SECRET in .env}
+      - SESSION_COOKIE_SECURE=true
+      - SESSION_COOKIE_TRUSTED_URL=https://${DOMAIN:-llm.example.com}
+      - TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12
+      # Disable per-IP portal rate limiters for internal team use (with high fallback numbers)
+      - CRITICAL_RATE_LIMIT_ENABLE=false
+      - CRITICAL_RATE_LIMIT=5000
+      - CRITICAL_RATE_LIMIT_DURATION=60
+      - GLOBAL_API_RATE_LIMIT_ENABLE=false
+      - GLOBAL_API_RATE_LIMIT=30000
+      - GLOBAL_API_RATE_LIMIT_DURATION=60
+      - GLOBAL_WEB_RATE_LIMIT_ENABLE=false
+      - GLOBAL_WEB_RATE_LIMIT=10000
+      - GLOBAL_WEB_RATE_LIMIT_DURATION=60
+      - SEARCH_RATE_LIMIT_ENABLE=false
+      - SEARCH_RATE_LIMIT=500
+      - SEARCH_RATE_LIMIT_DURATION=60
+      - TZ=Asia/Kolkata
+    volumes:
+      - new_api_data:/data
+      - new_api_logs:/app/logs
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/status || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - new-api-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: new-api-caddy
+    restart: unless-stopped
+    depends_on:
+      new-api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-llm.example.com}
+      TZ: Asia/Kolkata
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    networks:
+      - new-api-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+volumes:
+  postgres_data:
+  redis_data:
+  new_api_data:
+  new_api_logs:
+  caddy_data:
+  caddy_config:
+
+networks:
+  new-api-net:
+    driver: bridge

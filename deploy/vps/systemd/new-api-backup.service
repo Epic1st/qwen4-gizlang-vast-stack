@@ -1,0 +1,11 @@
+[Unit]
+Description=new-api SQLite DB and .env Backup
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/new-api
+ExecStart=/opt/new-api/backup_db.sh
+StandardOutput=journal
+StandardError=journal

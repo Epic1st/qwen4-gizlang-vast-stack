@@ -1,0 +1,19 @@
+[Unit]
+Description=new-api LLM Gateway (Qwen4 Gizlang DP=8 via frps sticky proxy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/new-api
+ExecStart=/opt/new-api/run_new_api.sh
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+TimeoutStopSec=130
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

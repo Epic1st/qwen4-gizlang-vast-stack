@@ -1,0 +1,74 @@
+serverAddr = "<YOUR_VPS_IP>"
+serverPort = 7000
+
+auth.method = "token"
+auth.token = "<YOUR_FRP_AUTH_TOKEN>"
+
+transport.tcpMux = false
+transport.tls.enable = true
+transport.poolCount = 48
+
+loginFailExit = false
+
+[[proxies]]
+name = "giz-primary-gpu0"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 30001
+remotePort = 30011
+
+[[proxies]]
+name = "giz-primary-gpu1"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 30002
+remotePort = 30012
+
+[[proxies]]
+name = "giz-primary-gpu2"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 30003
+remotePort = 30013
+
+[[proxies]]
+name = "giz-primary-gpu3"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 30004
+remotePort = 30014
+
+[[proxies]]
+name = "giz-primary-gpu4"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 30005
+remotePort = 30015
+
+[[proxies]]
+name = "giz-primary-gpu5"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 30006
+remotePort = 30016
+
+[[proxies]]
+name = "giz-primary-gpu6"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 30007
+remotePort = 30017
+
+[[proxies]]
+name = "giz-primary-gpu7"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 30008
+remotePort = 30018
+
+[[proxies]]
+name = "giz-primary-ssh"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 22
+remotePort = 30023

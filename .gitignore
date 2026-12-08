@@ -1,0 +1,41 @@
+# Secrets, credentials, and local environment files
+.env
+.env.local
+.env.*.local
+.env.deploy.local
+new-api/.env
+**/.env
+**/*.env
+!**/.env.example
+!.env.example
+!.env.deploy.example
+!**/cloudflared.env.example
+!**/vast-bidder.env.example
+frps.toml
+frpc.toml
+*.key
+*.pem
+*api_key*
+token.txt
+id_ed25519*
+id_rsa*
+
+# Runtime state, backups, databases, logs, and caches
+*.bak
+*.bak.*
+__pycache__/
+*.py[cod]
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.jsonl
+state*.json
+reclaimer_state*.json
+metrics_latest.json
+*.tar.gz
+
+# Confidential internal company onboarding guides & screenshots (kept locally only)
+new-api/*_Employee_Onboarding_Guide.html
+new-api/*_Employee_Onboarding_Guide.pdf
+new-api/guide-assets/

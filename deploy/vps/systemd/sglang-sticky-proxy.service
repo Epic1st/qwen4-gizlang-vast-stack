@@ -1,0 +1,17 @@
+[Unit]
+Description=Gizlang DP=8 Sticky Prefix-Cache Affinity Reverse Proxy (:30000)
+After=network-online.target frps.service
+Wants=network-online.target frps.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/sglang
+ExecStart=/usr/bin/python3 /opt/sglang/sglang_sticky_proxy.py --host 127.0.0.1 --port 30000 --backends http://127.0.0.1:30011,http://127.0.0.1:30012,http://127.0.0.1:30013,http://127.0.0.1:30014,http://127.0.0.1:30015,http://127.0.0.1:30016,http://127.0.0.1:30017,http://127.0.0.1:30018 --api-key-file /opt/sglang/api_key.txt --overload-delta 5 --connect-timeout 5.0 --health-timeout 15.0 --health-fail-threshold 3 --read-timeout 600.0 --health-interval 5.0 --health-path /health
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

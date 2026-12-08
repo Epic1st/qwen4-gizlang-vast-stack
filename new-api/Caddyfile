@@ -1,0 +1,38 @@
+# Caddy v2 reverse proxy for QuantumNous/new-api
+# Serves llm.example.com (or $DOMAIN from .env) with unbuffered SSE streaming.
+
+{$DOMAIN:llm.example.com} {
+	# Allow large agentic prompts, tool contexts, and multimodal payloads
+	request_body {
+		max_size 100MB
+	}
+
+	# Minimal safe security headers (avoids breaking new-api dashboard scripts/charts)
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Do NOT enable gzip/zstd compression on the proxy route so SSE chunks flush immediately
+	reverse_proxy new-api:3000 {
+		# Disable response buffering for real-time token streaming (SSE)
+		flush_interval -1
+
+		transport http {
+			dial_timeout 30s
+			read_timeout 600s
+			write_timeout 600s
+			response_header_timeout 600s
+			keepalive 90s
+			keepalive_idle_conns 512
+			keepalive_idle_conns_per_host 256
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

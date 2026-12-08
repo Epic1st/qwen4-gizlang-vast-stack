@@ -1,0 +1,57 @@
+{
+  "notes": "Recommended new-api single active sticky-router channel template. Keep RetryTimes=1 because sglang_sticky_proxy.py already performs 1-hop HTTP 429 retry across DP=8 backends.",
+  "gateway_options": {
+    "RetryTimes": "1",
+    "SystemName": "Qwen4 Gizlang LLM Gateway"
+  },
+  "channels": [
+    {
+      "id": 4,
+      "type": 63,
+      "status": 1,
+      "name": "vast-dp8-gizlang-sticky-router",
+      "weight": 100,
+      "base_url": "http://127.0.0.1:30000",
+      "models": "Qwen/Qwen4-35B-A3B-FP8,RadixArk/Qwen4-35B-A3B-NVFP4,gizai/Qwen4-35B-A3B-Gizlang-NV4",
+      "group": "default",
+      "priority": 30,
+      "auto_ban": 0,
+      "tag": null,
+      "model_mapping": "{\"Qwen/Qwen4-35B-A3B-FP8\":\"gizai/Qwen4-35B-A3B-Gizlang-NV4\",\"RadixArk/Qwen4-35B-A3B-NVFP4\":\"gizai/Qwen4-35B-A3B-Gizlang-NV4\"}",
+      "test_model": "gizai/Qwen4-35B-A3B-Gizlang-NV4",
+      "status_code_mapping": "",
+      "setting": null,
+      "other": "",
+      "key": "replace-with-your-backend-api-key"
+    }
+  ],
+  "abilities": [
+    {
+      "group": "default",
+      "model": "Qwen/Qwen4-35B-A3B-FP8",
+      "channel_id": 4,
+      "enabled": 1,
+      "priority": 30,
+      "weight": 100,
+      "tag": ""
+    },
+    {
+      "group": "default",
+      "model": "RadixArk/Qwen4-35B-A3B-NVFP4",
+      "channel_id": 4,
+      "enabled": 1,
+      "priority": 30,
+      "weight": 100,
+      "tag": ""
+    },
+    {
+      "group": "default",
+      "model": "gizai/Qwen4-35B-A3B-Gizlang-NV4",
+      "channel_id": 4,
+      "enabled": 1,
+      "priority": 30,
+      "weight": 100,
+      "tag": ""
+    }
+  ]
+}

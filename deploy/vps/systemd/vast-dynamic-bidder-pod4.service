@@ -1,0 +1,17 @@
+[Unit]
+Description=Vast.ai 24/7 Outbid Reclaimer, Service Healer & Immediate Price Lowerer (#<YOUR_VAST_INSTANCE_ID>, 8x RTX 5090 DP=8)
+After=network-online.target sglang-sticky-proxy.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/vast-bidder
+EnvironmentFile=/opt/vast-bidder/.env
+ExecStart=/usr/bin/python3 /opt/vast-bidder/vast_outbid_reclaimer.py --instance-id <YOUR_VAST_INSTANCE_ID> --poll-sec 10 --proxy-stats-url http://127.0.0.1:30000/proxy-stats --expected-backends 8 --service-fail-threshold 3 --reclaim-max-bid 5.00 --target-bid 3.22 --stepdown-cooldown 15 --stepdown-interval 15 --stepdown-step 0 --instant-lower-after-win --floor-buffer 0.02 --pingpong-window 180 --pingpong-lock-sec 1800 --pingpong-buffer 0.02 --ssh-key /root/.ssh/id_ed25519_vast --frp-ssh-host 127.0.0.1 --frp-ssh-port 30023 --onstart-cmd "bash /root/onstart.sh" --state-file /opt/vast-bidder/reclaimer_state.json
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

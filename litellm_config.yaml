@@ -1,0 +1,122 @@
+# =============================================================================
+# LiteLLM Team Scaling Router for Qwen4-35B-A3B-FP8 on Packet.ai RTX PRO 6000
+# =============================================================================
+# Exposes a single unified OpenAI-compatible model name: `qwen4-35b`
+# Point Cursor, VS Code, Antigravity subagents, and Open WebUI at:
+#   Base URL: http://<router-host>:4000/v1
+#   API Key : <LITELLM_MASTER_KEY>
+#   Model   : qwen4-35b
+#
+# Architecture Note (Why Independent 1-GPU Replicas, NOT TP=2):
+#   Qwen4-35B-A3B-FP8 fits comfortably on a single 96GB RTX PRO 6000 with huge
+#   KV-cache headroom for 64+ concurrent subagents. Scaling horizontally with
+#   independent 1-GPU replicas (data parallelism) doubles aggregate subagent
+#   throughput linearly without inter-GPU PCIe/NVLink all-reduce latency and
+#   eliminates single-node blast radius.
+# =============================================================================
+
+model_list:
+  # ---------------------------------------------------------------------------
+  # Primary Packet.ai RTX PRO 6000 (1-GPU vLLM replica)
+  # ---------------------------------------------------------------------------
+  - model_name: qwen4-35b
+    litellm_params:
+      model: openai/Qwen/Qwen4-35B-A3B-FP8
+      api_base: os.environ/PACKET_GPU1_URL
+      api_key: os.environ/PACKET_GPU1_API_KEY
+      rpm: 1500
+      timeout: 120
+      stream_timeout: 60
+    model_info:
+      id: packet-gpu-1
+      description: "Primary Packet.ai RTX PRO 6000 (96GB) independent 1-GPU replica"
+
+  # ---------------------------------------------------------------------------
+  # Horizontal Scale-Out Replicas (Independent 1-GPU vLLM Instances — NOT TP=2)
+  # Uncomment as team subagent concurrency grows toward 5B-15B tokens/day.
+  # LiteLLM `least-busy` automatically spreads parallel subagents across replicas.
+  # ---------------------------------------------------------------------------
+  # - model_name: qwen4-35b
+  #   litellm_params:
+  #     model: openai/Qwen/Qwen4-35B-A3B-FP8
+  #     api_base: os.environ/PACKET_GPU2_URL
+  #     api_key: os.environ/PACKET_GPU2_API_KEY
+  #     rpm: 1500
+  #     timeout: 120
+  #     stream_timeout: 60
+  #   model_info:
+  #     id: packet-gpu-2
+  #     description: "Scale-out Packet.ai RTX PRO 6000 independent 1-GPU replica #2"
+
+  # - model_name: qwen4-35b
+  #   litellm_params:
+  #     model: openai/Qwen/Qwen4-35B-A3B-FP8
+  #     api_base: os.environ/PACKET_GPU3_URL
+  #     api_key: os.environ/PACKET_GPU3_API_KEY
+  #     rpm: 1500
+  #     timeout: 120
+  #     stream_timeout: 60
+  #   model_info:
+  #     id: packet-gpu-3
+  #     description: "Scale-out Packet.ai RTX PRO 6000 independent 1-GPU replica #3"
+
+  # - model_name: qwen4-35b
+  #   litellm_params:
+  #     model: openai/Qwen/Qwen4-35B-A3B-FP8
+  #     api_base: os.environ/PACKET_GPU4_URL
+  #     api_key: os.environ/PACKET_GPU4_API_KEY
+  #     rpm: 1500
+  #     timeout: 120
+  #     stream_timeout: 60
+  #   model_info:
+  #     id: packet-gpu-4
+  #     description: "Scale-out Packet.ai RTX PRO 6000 independent 1-GPU replica #4"
+
+  # ---------------------------------------------------------------------------
+  # Optional Cloud Failover Targets (Protects Against Packet.ai Dynamic Spikes)
+  # Uncomment one or both targets below AND enable `fallbacks` in router_settings.
+  # ---------------------------------------------------------------------------
+  # - model_name: qwen4-35b-dashscope
+  #   litellm_params:
+  #     model: openai/qwen4-35b-a3b
+  #     api_base: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+  #     api_key: os.environ/DASHSCOPE_API_KEY
+  #     timeout: 120
+  #     stream_timeout: 60
+  #   model_info:
+  #     id: alibaba-model-studio-fallback
+  #     description: "Alibaba Model Studio (DashScope) overflow/failover route"
+
+  # - model_name: qwen4-35b-openrouter
+  #   litellm_params:
+  #     model: openrouter/qwen/qwen4-35b-a3b
+  #     api_key: os.environ/OPENROUTER_API_KEY
+  #     timeout: 120
+  #     stream_timeout: 60
+  #   model_info:
+  #     id: openrouter-fallback
+  #     description: "OpenRouter overflow/failover route"
+
+router_settings:
+  # Sends each new subagent stream to the replica with the fewest active in-flight requests
+  routing_strategy: least-busy
+  # Retry transient timeouts/5xx across healthy replicas before failing over
+  num_retries: 2
+  retry_after: 2
+  # Trip circuit breaker on a degraded replica (e.g., Packet.ai Dynamic neighbor spike)
+  allowed_fails: 3
+  cooldown_time: 30
+  timeout: 120
+
+  # Uncomment after enabling one or both cloud failover entries in model_list above:
+  # fallbacks:
+  #   - qwen4-35b: ["qwen4-35b-dashscope", "qwen4-35b-openrouter"]
+
+litellm_settings:
+  # Silently strip unsupported IDE/agent parameters rather than returning 400 errors
+  drop_params: true
+  request_timeout: 120
+  set_verbose: false
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
